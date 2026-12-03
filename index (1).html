@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Congiunzioni · carte</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&display=swap">
+<style>
+:root{--bg:#E4E9EE;--ink:#1C2733;--paper:#F7F9FB;--c:#2A4BCB;--s:#B8501A;--mut:#5C6B7A}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:"Bricolage Grotesque",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;padding:16px 16px 28px;gap:14px}
+h1{font-size:1.05rem;font-weight:800;margin:0;letter-spacing:.01em}
+.bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;padding:7px 14px;font-weight:700;font-size:.9rem}
+button:focus-visible,.card:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.stage{perspective:1200px;width:min(100%,380px);height:min(58vh,460px)}
+.card{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,.7,.2,1);cursor:pointer;border-radius:22px}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;border:3px solid var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:26px;box-shadow:6px 6px 0 var(--ink)}
+.front{background:var(--paper)}
+.front .w{font-size:clamp(2.4rem,11vw,3.6rem);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.front small,.back small{position:absolute;bottom:16px;color:var(--mut);font-size:.8rem}
+.back{transform:rotateY(180deg);color:#fff;gap:10px}
+.back.c{background:var(--c)}.back.s{background:var(--s)}
+.back .k{font-size:.95rem;font-weight:700;opacity:.85}
+.back .t{font-size:clamp(1.7rem,7.5vw,2.3rem);font-weight:800;line-height:1.1}
+.back .e{margin-top:12px;font-size:1.02rem;line-height:1.4;max-width:30ch}
+.back .e b{background:rgba(255,255,255,.25);padding:0 4px;border-radius:4px}
+.back small{color:rgba(255,255,255,.8)}
+.nav{display:flex;gap:10px;align-items:center}
+.nav .n{min-width:70px;text-align:center;font-weight:700;color:var(--mut)}
+.flag{border-color:var(--mut);color:var(--mut)}
+.flag[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<h1>Congiunzioni: che tipo è?</h1>
+<div class="bar" id="filters" role="group" aria-label="Filtro">
+  <button data-f="all" aria-pressed="true">Tutte</button>
+  <button data-f="c" aria-pressed="false">Coordinanti</button>
+  <button data-f="s" aria-pressed="false">Subordinanti</button>
+  <button data-f="r" aria-pressed="false">Da rivedere</button>
+</div>
+<div class="stage"><div class="card" id="card" tabindex="0" role="button" aria-label="Gira la carta"></div></div>
+<div class="nav">
+  <button id="prev" aria-label="Precedente">←</button>
+  <span class="n" id="n"></span>
+  <button id="next" aria-label="Successiva">→</button>
+</div>
+<div class="bar">
+  <button id="flag" class="flag" aria-pressed="false">Da rivedere</button>
+  <button id="shuf">Mescola</button>
+</div>
+
+<script>
+const RAW=`e|c|copulativa|Studio *e* lavoro.
+né|c|copulativa negativa|Non studia *né* lavora.
+anche|c|copulativa|Viene *anche* Marco.
+inoltre|c|copulativa|*Inoltre*, ho già pagato.
+o|c|disgiuntiva|Parti oggi *o* domani?
+oppure|c|disgiuntiva|Resti qui *oppure* vieni con noi?
+altrimenti|c|disgiuntiva|Sbrigati, *altrimenti* perdi il treno.
+ma|c|avversativa|Voleva uscire, *ma* pioveva.
+però|c|avversativa|È caro, *però* è ottimo.
+tuttavia|c|avversativa|Ho studiato; *tuttavia* non basta.
+eppure|c|avversativa|Ha dormito, *eppure* è stanco.
+bensì|c|avversativa|Non è pigro, *bensì* stanco.
+dunque|c|conclusiva|Penso, *dunque* sono.
+quindi|c|conclusiva|Piove, *quindi* restiamo a casa.
+perciò|c|conclusiva|Ero stanco, *perciò* sono tornato.
+pertanto|c|conclusiva|Il testo è chiaro, *pertanto* procedo.
+infatti|c|esplicativa|Ha vinto: *infatti* si è allenato molto.
+cioè|c|esplicativa|È mancino, *cioè* scrive con la sinistra.
+ossia|c|esplicativa|Il lunedì, *ossia* il primo giorno.
+sia … sia|c|correlativa|*Sia* Anna *sia* Luca sono partiti.
+né … né|c|correlativa|*Né* tu *né* io lo sappiamo.
+o … o|c|correlativa|*O* studi *o* lavori.
+e … e|c|correlativa|*E* canta *e* balla.
+non solo … ma anche|c|correlativa|*Non solo* canta, *ma anche* suona.
+perché|s|causale (anche finale)|Resto a casa *perché* piove.
+poiché|s|causale|*Poiché* è tardi, vado via.
+siccome|s|causale|*Siccome* pioveva, sono rimasto.
+dato che|s|causale|*Dato che* ci sei, aiutami.
+visto che|s|causale|*Visto che* insisti, vengo.
+affinché|s|finale|Ripeto *affinché* tu capisca.
+in modo che|s|finale (anche consecutiva)|Parla piano *in modo che* tutti sentano.
+quando|s|temporale (anche avversativa)|*Quando* arrivi, chiamami.
+mentre|s|temporale (anche avversativa)|Leggo *mentre* aspetto.
+appena|s|temporale|*Appena* esco, ti scrivo.
+finché|s|temporale|Resto *finché* non torni.
+prima che|s|temporale|Esci *prima che* piova.
+dopo che|s|temporale|*Dopo che* ha mangiato, uscì.
+sicché|s|consecutiva|Era tardi, *sicché* sono andato via.
+così … che|s|consecutiva|È *così* stanco *che* non parla.
+benché|s|concessiva|*Benché* piova, esco.
+sebbene|s|concessiva|*Sebbene* sia stanco, studia.
+nonostante|s|concessiva|*Nonostante* fosse tardi, restò.
+anche se|s|concessiva|*Anche se* piove, vengo.
+se|s|condizionale (anche interrogativa indiretta)|*Se* studi, passi l’esame.
+qualora|s|condizionale|*Qualora* tu possa, avvisami.
+purché|s|condizionale|Vengo *purché* guidi tu.
+a patto che|s|condizionale|Ti aiuto *a patto che* tu studi.
+a meno che|s|eccettuativa|Esco, *a meno che* non piova.
+salvo che|s|eccettuativa|Parto *salvo che* nevichi.
+senza che|s|esclusiva|È uscito *senza che* lo vedessi.
+anziché|s|avversativa|*Anziché* studiare, dorme.
+laddove|s|avversativa|Lui parla, *laddove* lei tace.
+come|s|modale (anche comparativa)|Fai *come* ti ho detto.
+come se|s|modale (comparativa ipotetica)|Parla *come se* sapesse tutto.
+più … di quanto|s|comparativa|È *più* alto *di quanto* pensassi.
+che|s|dichiarativa (anche soggettiva, oggettiva)|Penso *che* tu abbia ragione.`;
+const ALL=RAW.split("\n").map((l,i)=>{const [f,c,t,e]=l.split("|");return{id:i,f,c,t,e:e.replace(/\*(.+?)\*/g,"<b>$1</b>")}});
+let mark=new Set(),filt="all",deck=[],pos=0;
+try{mark=new Set(JSON.parse(localStorage.getItem("congiunzioni-rivedi")||"[]"))}catch(e){}
+const $=id=>document.getElementById(id),card=$("card");
+function save(){try{localStorage.setItem("congiunzioni-rivedi",JSON.stringify([...mark]))}catch(e){}}
+function build(keep){
+  deck=ALL.filter(x=>filt==="all"||(filt==="r"?mark.has(x.id):x.c===filt));
+  if(!keep)pos=0;
+  render();
+}
+function render(){
+  card.classList.remove("flip");
+  if(!deck.length){card.innerHTML='<div class="face front"><div class="w" style="font-size:1.4rem">Nessuna carta da rivedere</div><small>Segna le carte difficili con “Da rivedere”</small></div>';$("n").textContent="0/0";return}
+  const x=deck[pos];
+  card.innerHTML=`<div class="face front"><div class="w">${x.f}</div><small>Tocca per girare</small></div>
+  <div class="face back ${x.c}"><div class="k">${x.c==="c"?"Coordinante":"Subordinante"}</div><div class="t">${x.t}</div><div class="e">${x.e}</div></div>`;
+  $("n").textContent=(pos+1)+"/"+deck.length;
+  const on=mark.has(x.id);$("flag").setAttribute("aria-pressed",on);$("flag").textContent=on?"Da rivedere ✓":"Da rivedere";
+}
+function go(d){if(!deck.length)return;pos=(pos+d+deck.length)%deck.length;render()}
+card.onclick=()=>deck.length&&card.classList.toggle("flip");
+$("next").onclick=()=>go(1);$("prev").onclick=()=>go(-1);
+$("shuf").onclick=()=>{for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}pos=0;render()};
+$("flag").onclick=()=>{if(!deck.length)return;const id=deck[pos].id;mark.has(id)?mark.delete(id):mark.add(id);save();if(filt==="r"){build(true);if(pos>=deck.length)pos=Math.max(0,deck.length-1);render()}else render()};
+document.querySelectorAll("#filters button").forEach(b=>b.onclick=()=>{filt=b.dataset.f;document.querySelectorAll("#filters button").forEach(o=>o.setAttribute("aria-pressed",o===b));build()});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);else if((e.key===" "||e.key==="Enter")&&document.activeElement===card){e.preventDefault();card.click()}});
+build();
+</script>
+</body>
+</html>
